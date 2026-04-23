@@ -17,6 +17,7 @@ func NewRouter(projectHandler *project.Handler) http.Handler {
 
 	r.Route("/api/v1", func(api chi.Router) {
 		api.Post("/projects", projectHandler.CreateProject)
+		api.Get("/projects/{name}", projectHandler.GetProject)
 		api.Patch("/projects/{name}", projectHandler.UpdateProject)
 		api.Delete("/projects/{name}", projectHandler.DeleteProject)
 	})

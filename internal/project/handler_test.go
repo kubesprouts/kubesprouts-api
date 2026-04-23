@@ -13,12 +13,21 @@ import (
 
 type fakeProjectService struct {
 	createFn func(ctx context.Context, req CreateProjectRequest) (*CreateProjectResponse, error)
+	getFn    func(ctx context.Context, name string) (*GetProjectResponse, error)
 	updateFn func(ctx context.Context, name string, req UpdateProjectRequest) (*UpdateProjectResponse, error)
 	deleteFn func(ctx context.Context, name string) error
 }
 
 func (f fakeProjectService) CreateProject(ctx context.Context, req CreateProjectRequest) (*CreateProjectResponse, error) {
 	return f.createFn(ctx, req)
+}
+
+func (f fakeProjectService) GetProject(ctx context.Context, name string) (*GetProjectResponse, error) {
+	if f.getFn == nil {
+		return nil, nil
+	}
+
+	return f.getFn(ctx, name)
 }
 
 func (f fakeProjectService) UpdateProject(ctx context.Context, name string, req UpdateProjectRequest) (*UpdateProjectResponse, error) {
@@ -102,6 +111,82 @@ func TestCreateProjectReturns500OnUnexpectedError(t *testing.T) {
 	w := httptest.NewRecorder()
 
 	h.CreateProject(w, req)
+
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("expected status %d, got %d", http.StatusInternalServerError, w.Code)
+	}
+}
+
+func TestGetProjectReturns200(t *testing.T) {
+	h := NewHandler(fakeProjectService{
+		getFn: func(_ context.Context, name string) (*GetProjectResponse, error) {
+			if name != "demo" {
+				t.Fatalf("expected demo, got %s", name)
+			}
+			return &GetProjectResponse{Name: name, Status: "Active"}, nil
+		},
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/projects/demo", nil)
+	req = withProjectName(req, "demo")
+	w := httptest.NewRecorder()
+
+	h.GetProject(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected status %d, got %d", http.StatusOK, w.Code)
+	}
+}
+
+func TestGetProjectReturns400WhenNameInvalid(t *testing.T) {
+	h := NewHandler(fakeProjectService{
+		getFn: func(_ context.Context, _ string) (*GetProjectResponse, error) {
+			t.Fatalf("get should not be called")
+			return nil, nil
+		},
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/projects/Invalid_Name", nil)
+	req = withProjectName(req, "Invalid_Name")
+	w := httptest.NewRecorder()
+
+	h.GetProject(w, req)
+
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected status %d, got %d", http.StatusBadRequest, w.Code)
+	}
+}
+
+func TestGetProjectReturns404WhenNotFound(t *testing.T) {
+	h := NewHandler(fakeProjectService{
+		getFn: func(_ context.Context, _ string) (*GetProjectResponse, error) {
+			return nil, ErrProjectNotFound
+		},
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/projects/demo", nil)
+	req = withProjectName(req, "demo")
+	w := httptest.NewRecorder()
+
+	h.GetProject(w, req)
+
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected status %d, got %d", http.StatusNotFound, w.Code)
+	}
+}
+
+func TestGetProjectReturns500OnUnexpectedError(t *testing.T) {
+	h := NewHandler(fakeProjectService{
+		getFn: func(_ context.Context, _ string) (*GetProjectResponse, error) {
+			return nil, errors.New("boom")
+		},
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/projects/demo", nil)
+	req = withProjectName(req, "demo")
+	w := httptest.NewRecorder()
+
+	h.GetProject(w, req)
 
 	if w.Code != http.StatusInternalServerError {
 		t.Fatalf("expected status %d, got %d", http.StatusInternalServerError, w.Code)

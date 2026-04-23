@@ -124,6 +124,26 @@ func (s *Service) UpdateProject(ctx context.Context, name string, req UpdateProj
 	}, nil
 }
 
+func (s *Service) GetProject(ctx context.Context, name string) (*GetProjectResponse, error) {
+	ns, err := s.clientset.CoreV1().Namespaces().Get(ctx, name, metav1.GetOptions{})
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			return nil, ErrProjectNotFound
+		}
+
+		return nil, fmt.Errorf("get namespace: %w", err)
+	}
+
+	return &GetProjectResponse{
+		Name:        ns.Name,
+		DisplayName: ns.Annotations["kubesprouts.io/display-name"],
+		Description: ns.Annotations["kubesprouts.io/description"],
+		Labels:      ns.Labels,
+		Annotations: ns.Annotations,
+		Status:      string(ns.Status.Phase),
+	}, nil
+}
+
 func (s *Service) DeleteProject(ctx context.Context, name string) error {
 	err := s.clientset.CoreV1().Namespaces().Delete(ctx, name, metav1.DeleteOptions{})
 	if err != nil {

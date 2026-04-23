@@ -33,6 +33,15 @@ type UpdateProjectResponse struct {
 	Status      string            `json:"status"`
 }
 
+type GetProjectResponse struct {
+	Name        string            `json:"name"`
+	DisplayName string            `json:"displayName,omitempty"`
+	Description string            `json:"description,omitempty"`
+	Labels      map[string]string `json:"labels,omitempty"`
+	Annotations map[string]string `json:"annotations,omitempty"`
+	Status      string            `json:"status"`
+}
+
 type ErrorResponse struct {
 	Message string `json:"message"`
 }

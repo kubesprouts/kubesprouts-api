@@ -65,6 +65,44 @@ curl -X POST http://localhost:8080/api/v1/projects \
   }'
 ```
 
+## Get Project
+
+- Method: `GET`
+- Path: `/api/v1/projects/{name}`
+- Description: Returns details of the Kubernetes `Namespace` project.
+
+### Success Response (`200`)
+
+```json
+{
+  "name": "team-a",
+  "displayName": "Team A",
+  "description": "Development project",
+  "labels": {
+    "tenant": "team-a",
+    "env": "dev"
+  },
+  "annotations": {
+    "owner": "platform-team",
+    "kubesprouts.io/display-name": "Team A",
+    "kubesprouts.io/description": "Development project"
+  },
+  "status": "Active"
+}
+```
+
+### Error Responses
+
+- `400`: Invalid project name.
+- `404`: Project(namespace) not found.
+- `500`: Unexpected server-side failure.
+
+### Example
+
+```bash
+curl -X GET http://localhost:8080/api/v1/projects/team-a
+```
+
 ## Delete Project
 
 - Method: `DELETE`

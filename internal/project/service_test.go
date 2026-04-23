@@ -76,6 +76,62 @@ func TestCreateProjectReturnsWrappedError(t *testing.T) {
 	}
 }
 
+func TestGetProjectReturnsNamespace(t *testing.T) {
+	client := fake.NewSimpleClientset(&corev1.Namespace{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "team-a",
+			Labels: map[string]string{
+				"env": "dev",
+			},
+			Annotations: map[string]string{
+				"owner":                       "platform",
+				"kubesprouts.io/display-name": "Team A",
+				"kubesprouts.io/description":  "Development project",
+			},
+		},
+		Status: corev1.NamespaceStatus{Phase: corev1.NamespaceActive},
+	})
+	svc := NewService(client)
+
+	result, err := svc.GetProject(context.Background(), "team-a")
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	if result.Name != "team-a" {
+		t.Fatalf("expected name team-a, got %s", result.Name)
+	}
+	if result.DisplayName != "Team A" {
+		t.Fatalf("expected displayName Team A, got %s", result.DisplayName)
+	}
+	if result.Description != "Development project" {
+		t.Fatalf("expected description Development project, got %s", result.Description)
+	}
+}
+
+func TestGetProjectReturnsNotFound(t *testing.T) {
+	client := fake.NewSimpleClientset()
+	svc := NewService(client)
+
+	_, err := svc.GetProject(context.Background(), "team-a")
+	if !errors.Is(err, ErrProjectNotFound) {
+		t.Fatalf("expected ErrProjectNotFound, got %v", err)
+	}
+}
+
+func TestGetProjectReturnsWrappedError(t *testing.T) {
+	client := fake.NewSimpleClientset()
+	client.PrependReactor("get", "namespaces", func(_ k8stesting.Action) (bool, runtime.Object, error) {
+		return true, nil, apierrors.NewInternalError(errors.New("k8s down"))
+	})
+	svc := NewService(client)
+
+	_, err := svc.GetProject(context.Background(), "team-a")
+	if err == nil {
+		t.Fatalf("expected error, got nil")
+	}
+}
+
 func TestUpdateProjectUpdatesNamespace(t *testing.T) {
 	client := fake.NewSimpleClientset(&corev1.Namespace{
 		ObjectMeta: metav1.ObjectMeta{

@@ -13,6 +13,7 @@ import (
 
 type projectService interface {
 	CreateProject(ctx context.Context, req CreateProjectRequest) (*CreateProjectResponse, error)
+	GetProject(ctx context.Context, name string) (*GetProjectResponse, error)
 	UpdateProject(ctx context.Context, name string, req UpdateProjectRequest) (*UpdateProjectResponse, error)
 	DeleteProject(ctx context.Context, name string) error
 }
@@ -90,6 +91,28 @@ func (h *Handler) UpdateProject(w http.ResponseWriter, r *http.Request) {
 		}
 
 		writeJSON(w, http.StatusInternalServerError, ErrorResponse{Message: "failed to update project"})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, result)
+}
+
+func (h *Handler) GetProject(w http.ResponseWriter, r *http.Request) {
+	name := strings.TrimSpace(chi.URLParam(r, "name"))
+
+	if err := validateProjectName(name); err != nil {
+		writeJSON(w, http.StatusBadRequest, ErrorResponse{Message: err.Error()})
+		return
+	}
+
+	result, err := h.service.GetProject(r.Context(), name)
+	if err != nil {
+		if errors.Is(err, ErrProjectNotFound) {
+			writeJSON(w, http.StatusNotFound, ErrorResponse{Message: ErrProjectNotFound.Error()})
+			return
+		}
+
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{Message: "failed to get project"})
 		return
 	}
 
