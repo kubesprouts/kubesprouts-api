@@ -12,6 +12,7 @@ import (
 )
 
 var ErrProjectAlreadyExists = errors.New("project already exists")
+var ErrProjectNotFound = errors.New("project not found")
 
 type Service struct {
 	clientset kubernetes.Interface
@@ -64,6 +65,19 @@ func (s *Service) CreateProject(ctx context.Context, req CreateProjectRequest) (
 		Annotations: created.Annotations,
 		Status:      string(created.Status.Phase),
 	}, nil
+}
+
+func (s *Service) DeleteProject(ctx context.Context, name string) error {
+	err := s.clientset.CoreV1().Namespaces().Delete(ctx, name, metav1.DeleteOptions{})
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			return ErrProjectNotFound
+		}
+
+		return fmt.Errorf("delete namespace: %w", err)
+	}
+
+	return nil
 }
 
 func cloneStringMap(src map[string]string) map[string]string {

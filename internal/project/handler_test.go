@@ -7,14 +7,25 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/go-chi/chi/v5"
 )
 
 type fakeProjectService struct {
 	createFn func(ctx context.Context, req CreateProjectRequest) (*CreateProjectResponse, error)
+	deleteFn func(ctx context.Context, name string) error
 }
 
 func (f fakeProjectService) CreateProject(ctx context.Context, req CreateProjectRequest) (*CreateProjectResponse, error) {
 	return f.createFn(ctx, req)
+}
+
+func (f fakeProjectService) DeleteProject(ctx context.Context, name string) error {
+	if f.deleteFn == nil {
+		return nil
+	}
+
+	return f.deleteFn(ctx, name)
 }
 
 func TestCreateProjectReturns201(t *testing.T) {
@@ -86,4 +97,87 @@ func TestCreateProjectReturns500OnUnexpectedError(t *testing.T) {
 	if w.Code != http.StatusInternalServerError {
 		t.Fatalf("expected status %d, got %d", http.StatusInternalServerError, w.Code)
 	}
+}
+
+func TestDeleteProjectReturns204(t *testing.T) {
+	h := NewHandler(fakeProjectService{
+		deleteFn: func(_ context.Context, name string) error {
+			if name != "demo" {
+				t.Fatalf("expected demo, got %s", name)
+			}
+			return nil
+		},
+	})
+
+	req := httptest.NewRequest(http.MethodDelete, "/api/v1/projects/demo", nil)
+	req = withProjectName(req, "demo")
+	w := httptest.NewRecorder()
+
+	h.DeleteProject(w, req)
+
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("expected status %d, got %d", http.StatusNoContent, w.Code)
+	}
+}
+
+func TestDeleteProjectReturns400WhenNameInvalid(t *testing.T) {
+	h := NewHandler(fakeProjectService{
+		deleteFn: func(_ context.Context, _ string) error {
+			t.Fatalf("delete should not be called")
+			return nil
+		},
+	})
+
+	req := httptest.NewRequest(http.MethodDelete, "/api/v1/projects/Invalid_Name", nil)
+	req = withProjectName(req, "Invalid_Name")
+	w := httptest.NewRecorder()
+
+	h.DeleteProject(w, req)
+
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected status %d, got %d", http.StatusBadRequest, w.Code)
+	}
+}
+
+func TestDeleteProjectReturns404WhenNotFound(t *testing.T) {
+	h := NewHandler(fakeProjectService{
+		deleteFn: func(_ context.Context, _ string) error {
+			return ErrProjectNotFound
+		},
+	})
+
+	req := httptest.NewRequest(http.MethodDelete, "/api/v1/projects/demo", nil)
+	req = withProjectName(req, "demo")
+	w := httptest.NewRecorder()
+
+	h.DeleteProject(w, req)
+
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected status %d, got %d", http.StatusNotFound, w.Code)
+	}
+}
+
+func TestDeleteProjectReturns500OnUnexpectedError(t *testing.T) {
+	h := NewHandler(fakeProjectService{
+		deleteFn: func(_ context.Context, _ string) error {
+			return errors.New("boom")
+		},
+	})
+
+	req := httptest.NewRequest(http.MethodDelete, "/api/v1/projects/demo", nil)
+	req = withProjectName(req, "demo")
+	w := httptest.NewRecorder()
+
+	h.DeleteProject(w, req)
+
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("expected status %d, got %d", http.StatusInternalServerError, w.Code)
+	}
+}
+
+func withProjectName(r *http.Request, name string) *http.Request {
+	routeCtx := chi.NewRouteContext()
+	routeCtx.URLParams.Add("name", name)
+
+	return r.WithContext(context.WithValue(r.Context(), chi.RouteCtxKey, routeCtx))
 }

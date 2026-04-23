@@ -64,3 +64,25 @@ curl -X POST http://localhost:8080/api/v1/projects \
     "annotations":{"owner":"platform-team"}
   }'
 ```
+
+## Delete Project
+
+- Method: `DELETE`
+- Path: `/api/v1/projects/{name}`
+- Description: Deletes the Kubernetes `Namespace` project.
+
+### Success Response (`204`)
+
+- No response body.
+
+### Error Responses
+
+- `400`: Invalid project name.
+- `404`: Project(namespace) not found.
+- `500`: Unexpected server-side failure.
+
+### Example
+
+```bash
+curl -X DELETE http://localhost:8080/api/v1/projects/team-a
+```

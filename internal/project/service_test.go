@@ -75,3 +75,44 @@ func TestCreateProjectReturnsWrappedError(t *testing.T) {
 		t.Fatalf("expected error, got nil")
 	}
 }
+
+func TestDeleteProjectDeletesNamespace(t *testing.T) {
+	client := fake.NewSimpleClientset(&corev1.Namespace{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "team-a",
+		},
+	})
+	svc := NewService(client)
+
+	if err := svc.DeleteProject(context.Background(), "team-a"); err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	_, err := client.CoreV1().Namespaces().Get(context.Background(), "team-a", metav1.GetOptions{})
+	if !apierrors.IsNotFound(err) {
+		t.Fatalf("expected namespace to be deleted, got err %v", err)
+	}
+}
+
+func TestDeleteProjectReturnsNotFound(t *testing.T) {
+	client := fake.NewSimpleClientset()
+	svc := NewService(client)
+
+	err := svc.DeleteProject(context.Background(), "team-a")
+	if !errors.Is(err, ErrProjectNotFound) {
+		t.Fatalf("expected ErrProjectNotFound, got %v", err)
+	}
+}
+
+func TestDeleteProjectReturnsWrappedError(t *testing.T) {
+	client := fake.NewSimpleClientset()
+	client.PrependReactor("delete", "namespaces", func(_ k8stesting.Action) (bool, runtime.Object, error) {
+		return true, nil, apierrors.NewInternalError(errors.New("k8s down"))
+	})
+	svc := NewService(client)
+
+	err := svc.DeleteProject(context.Background(), "team-a")
+	if err == nil {
+		t.Fatalf("expected error, got nil")
+	}
+}

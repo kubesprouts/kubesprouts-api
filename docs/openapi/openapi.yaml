@@ -84,6 +84,49 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/projects/{name}:
+    delete:
+      operationId: deleteProject
+      tags:
+        - projects
+      summary: Delete project
+      description: Deletes a Kubernetes namespace project.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          description: Kubernetes namespace name (DNS-1123 label).
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Project deleted.
+        "400":
+          description: Invalid project name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                invalid_name:
+                  value:
+                    message: name must be a valid DNS-1123 label
+        "404":
+          description: Project(namespace) not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                not_found:
+                  value:
+                    message: project not found
+        "500":
+          description: Unexpected server failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     StringMap:
