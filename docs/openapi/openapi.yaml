@@ -85,6 +85,71 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
   /api/v1/projects/{name}:
+    patch:
+      operationId: updateProject
+      tags:
+        - projects
+      summary: Update project
+      description: Updates metadata of a Kubernetes namespace project.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          description: Kubernetes namespace name (DNS-1123 label).
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProjectRequest"
+            examples:
+              basic:
+                value:
+                  displayName: Team A
+                  description: Updated project description
+                  labels:
+                    tenant: team-a
+                    env: stage
+                  annotations:
+                    owner: platform-team
+      responses:
+        "200":
+          description: Project updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdateProjectResponse"
+        "400":
+          description: Invalid request body, invalid project name, or no fields to update.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                invalid_name:
+                  value:
+                    message: name must be a valid DNS-1123 label
+                empty_body:
+                  value:
+                    message: at least one field must be provided
+        "404":
+          description: Project(namespace) not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                not_found:
+                  value:
+                    message: project not found
+        "500":
+          description: Unexpected server failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
     delete:
       operationId: deleteProject
       tags:
@@ -153,6 +218,41 @@ components:
         annotations:
           $ref: "#/components/schemas/StringMap"
     CreateProjectResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - status
+      properties:
+        name:
+          type: string
+        displayName:
+          type: string
+        description:
+          type: string
+        labels:
+          $ref: "#/components/schemas/StringMap"
+        annotations:
+          $ref: "#/components/schemas/StringMap"
+        status:
+          type: string
+          description: Namespace phase
+          examples:
+            - Active
+    UpdateProjectRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        displayName:
+          type: string
+        description:
+          type: string
+        labels:
+          $ref: "#/components/schemas/StringMap"
+        annotations:
+          $ref: "#/components/schemas/StringMap"
+      minProperties: 1
+    UpdateProjectResponse:
       type: object
       additionalProperties: false
       required:

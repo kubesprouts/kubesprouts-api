@@ -67,6 +67,63 @@ func (s *Service) CreateProject(ctx context.Context, req CreateProjectRequest) (
 	}, nil
 }
 
+func (s *Service) UpdateProject(ctx context.Context, name string, req UpdateProjectRequest) (*UpdateProjectResponse, error) {
+	ns, err := s.clientset.CoreV1().Namespaces().Get(ctx, name, metav1.GetOptions{})
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			return nil, ErrProjectNotFound
+		}
+
+		return nil, fmt.Errorf("get namespace: %w", err)
+	}
+
+	ns = ns.DeepCopy()
+
+	if req.Labels != nil {
+		ns.Labels = cloneStringMap(req.Labels)
+	}
+	if req.Annotations != nil {
+		ns.Annotations = cloneStringMap(req.Annotations)
+	}
+	if req.DisplayName != nil || req.Description != nil {
+		if ns.Annotations == nil {
+			ns.Annotations = map[string]string{}
+		}
+	}
+	if req.DisplayName != nil {
+		if *req.DisplayName == "" {
+			delete(ns.Annotations, "kubesprouts.io/display-name")
+		} else {
+			ns.Annotations["kubesprouts.io/display-name"] = *req.DisplayName
+		}
+	}
+	if req.Description != nil {
+		if *req.Description == "" {
+			delete(ns.Annotations, "kubesprouts.io/description")
+		} else {
+			ns.Annotations["kubesprouts.io/description"] = *req.Description
+		}
+	}
+
+	updated, err := s.clientset.CoreV1().Namespaces().Update(ctx, ns, metav1.UpdateOptions{})
+	if err != nil {
+		if apierrors.IsNotFound(err) {
+			return nil, ErrProjectNotFound
+		}
+
+		return nil, fmt.Errorf("update namespace: %w", err)
+	}
+
+	return &UpdateProjectResponse{
+		Name:        updated.Name,
+		DisplayName: updated.Annotations["kubesprouts.io/display-name"],
+		Description: updated.Annotations["kubesprouts.io/description"],
+		Labels:      updated.Labels,
+		Annotations: updated.Annotations,
+		Status:      string(updated.Status.Phase),
+	}, nil
+}
+
 func (s *Service) DeleteProject(ctx context.Context, name string) error {
 	err := s.clientset.CoreV1().Namespaces().Delete(ctx, name, metav1.DeleteOptions{})
 	if err != nil {

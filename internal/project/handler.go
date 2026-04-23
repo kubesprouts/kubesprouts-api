@@ -13,6 +13,7 @@ import (
 
 type projectService interface {
 	CreateProject(ctx context.Context, req CreateProjectRequest) (*CreateProjectResponse, error)
+	UpdateProject(ctx context.Context, name string, req UpdateProjectRequest) (*UpdateProjectResponse, error)
 	DeleteProject(ctx context.Context, name string) error
 }
 
@@ -58,6 +59,43 @@ func (h *Handler) CreateProject(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, result)
 }
 
+func (h *Handler) UpdateProject(w http.ResponseWriter, r *http.Request) {
+	defer r.Body.Close()
+
+	name := strings.TrimSpace(chi.URLParam(r, "name"))
+	if err := validateProjectName(name); err != nil {
+		writeJSON(w, http.StatusBadRequest, ErrorResponse{Message: err.Error()})
+		return
+	}
+
+	var req UpdateProjectRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, ErrorResponse{Message: "invalid request body"})
+		return
+	}
+
+	req.DisplayName = trimOptionalString(req.DisplayName)
+	req.Description = trimOptionalString(req.Description)
+
+	if !hasUpdateFields(req) {
+		writeJSON(w, http.StatusBadRequest, ErrorResponse{Message: "at least one field must be provided"})
+		return
+	}
+
+	result, err := h.service.UpdateProject(r.Context(), name, req)
+	if err != nil {
+		if errors.Is(err, ErrProjectNotFound) {
+			writeJSON(w, http.StatusNotFound, ErrorResponse{Message: ErrProjectNotFound.Error()})
+			return
+		}
+
+		writeJSON(w, http.StatusInternalServerError, ErrorResponse{Message: "failed to update project"})
+		return
+	}
+
+	writeJSON(w, http.StatusOK, result)
+}
+
 func (h *Handler) DeleteProject(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimSpace(chi.URLParam(r, "name"))
 
@@ -77,6 +115,19 @@ func (h *Handler) DeleteProject(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func hasUpdateFields(req UpdateProjectRequest) bool {
+	return req.DisplayName != nil || req.Description != nil || req.Labels != nil || req.Annotations != nil
+}
+
+func trimOptionalString(value *string) *string {
+	if value == nil {
+		return nil
+	}
+
+	trimmed := strings.TrimSpace(*value)
+	return &trimmed
 }
 
 func validateProjectName(name string) error {

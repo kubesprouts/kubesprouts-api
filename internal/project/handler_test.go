@@ -13,11 +13,20 @@ import (
 
 type fakeProjectService struct {
 	createFn func(ctx context.Context, req CreateProjectRequest) (*CreateProjectResponse, error)
+	updateFn func(ctx context.Context, name string, req UpdateProjectRequest) (*UpdateProjectResponse, error)
 	deleteFn func(ctx context.Context, name string) error
 }
 
 func (f fakeProjectService) CreateProject(ctx context.Context, req CreateProjectRequest) (*CreateProjectResponse, error) {
 	return f.createFn(ctx, req)
+}
+
+func (f fakeProjectService) UpdateProject(ctx context.Context, name string, req UpdateProjectRequest) (*UpdateProjectResponse, error) {
+	if f.updateFn == nil {
+		return nil, nil
+	}
+
+	return f.updateFn(ctx, name, req)
 }
 
 func (f fakeProjectService) DeleteProject(ctx context.Context, name string) error {
@@ -93,6 +102,104 @@ func TestCreateProjectReturns500OnUnexpectedError(t *testing.T) {
 	w := httptest.NewRecorder()
 
 	h.CreateProject(w, req)
+
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("expected status %d, got %d", http.StatusInternalServerError, w.Code)
+	}
+}
+
+func TestUpdateProjectReturns200(t *testing.T) {
+	h := NewHandler(fakeProjectService{
+		updateFn: func(_ context.Context, name string, req UpdateProjectRequest) (*UpdateProjectResponse, error) {
+			if name != "demo" {
+				t.Fatalf("expected demo, got %s", name)
+			}
+			if req.DisplayName == nil || *req.DisplayName != "Team A" {
+				t.Fatalf("expected trimmed displayName Team A")
+			}
+			return &UpdateProjectResponse{Name: name, DisplayName: "Team A", Status: "Active"}, nil
+		},
+	})
+
+	req := httptest.NewRequest(http.MethodPatch, "/api/v1/projects/demo", bytes.NewBufferString(`{"displayName":"  Team A  "}`))
+	req = withProjectName(req, "demo")
+	w := httptest.NewRecorder()
+
+	h.UpdateProject(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected status %d, got %d", http.StatusOK, w.Code)
+	}
+}
+
+func TestUpdateProjectReturns400WhenNameInvalid(t *testing.T) {
+	h := NewHandler(fakeProjectService{
+		updateFn: func(_ context.Context, _ string, _ UpdateProjectRequest) (*UpdateProjectResponse, error) {
+			t.Fatalf("update should not be called")
+			return nil, nil
+		},
+	})
+
+	req := httptest.NewRequest(http.MethodPatch, "/api/v1/projects/Invalid_Name", bytes.NewBufferString(`{"displayName":"Team A"}`))
+	req = withProjectName(req, "Invalid_Name")
+	w := httptest.NewRecorder()
+
+	h.UpdateProject(w, req)
+
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected status %d, got %d", http.StatusBadRequest, w.Code)
+	}
+}
+
+func TestUpdateProjectReturns400WhenNoFields(t *testing.T) {
+	h := NewHandler(fakeProjectService{
+		updateFn: func(_ context.Context, _ string, _ UpdateProjectRequest) (*UpdateProjectResponse, error) {
+			t.Fatalf("update should not be called")
+			return nil, nil
+		},
+	})
+
+	req := httptest.NewRequest(http.MethodPatch, "/api/v1/projects/demo", bytes.NewBufferString(`{}`))
+	req = withProjectName(req, "demo")
+	w := httptest.NewRecorder()
+
+	h.UpdateProject(w, req)
+
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected status %d, got %d", http.StatusBadRequest, w.Code)
+	}
+}
+
+func TestUpdateProjectReturns404WhenNotFound(t *testing.T) {
+	h := NewHandler(fakeProjectService{
+		updateFn: func(_ context.Context, _ string, _ UpdateProjectRequest) (*UpdateProjectResponse, error) {
+			return nil, ErrProjectNotFound
+		},
+	})
+
+	req := httptest.NewRequest(http.MethodPatch, "/api/v1/projects/demo", bytes.NewBufferString(`{"displayName":"Team A"}`))
+	req = withProjectName(req, "demo")
+	w := httptest.NewRecorder()
+
+	h.UpdateProject(w, req)
+
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected status %d, got %d", http.StatusNotFound, w.Code)
+	}
+}
+
+func TestUpdateProjectReturns500OnUnexpectedError(t *testing.T) {
+	h := NewHandler(fakeProjectService{
+		updateFn: func(_ context.Context, _ string, _ UpdateProjectRequest) (*UpdateProjectResponse, error) {
+			return nil, errors.New("boom")
+		},
+	})
+
+	req := httptest.NewRequest(http.MethodPatch, "/api/v1/projects/demo", bytes.NewBufferString(`{"displayName":"Team A"}`))
+	req = withProjectName(req, "demo")
+	w := httptest.NewRecorder()
+
+	h.UpdateProject(w, req)
 
 	if w.Code != http.StatusInternalServerError {
 		t.Fatalf("expected status %d, got %d", http.StatusInternalServerError, w.Code)

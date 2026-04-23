@@ -86,3 +86,66 @@ curl -X POST http://localhost:8080/api/v1/projects \
 ```bash
 curl -X DELETE http://localhost:8080/api/v1/projects/team-a
 ```
+
+## Update Project
+
+- Method: `PATCH`
+- Path: `/api/v1/projects/{name}`
+- Description: Updates metadata of a Kubernetes `Namespace` project.
+
+### Request
+
+At least one field is required.
+
+```json
+{
+  "displayName": "Team A",
+  "description": "Updated project description",
+  "labels": {
+    "tenant": "team-a",
+    "env": "stage"
+  },
+  "annotations": {
+    "owner": "platform-team"
+  }
+}
+```
+
+### Success Response (`200`)
+
+```json
+{
+  "name": "team-a",
+  "displayName": "Team A",
+  "description": "Updated project description",
+  "labels": {
+    "tenant": "team-a",
+    "env": "stage"
+  },
+  "annotations": {
+    "owner": "platform-team",
+    "kubesprouts.io/display-name": "Team A",
+    "kubesprouts.io/description": "Updated project description"
+  },
+  "status": "Active"
+}
+```
+
+### Error Responses
+
+- `400`: Invalid request body, invalid project name, or empty update payload.
+- `404`: Project(namespace) not found.
+- `500`: Unexpected server-side failure.
+
+### Example
+
+```bash
+curl -X PATCH http://localhost:8080/api/v1/projects/team-a \
+  -H "Content-Type: application/json" \
+  -d '{
+    "displayName":"Team A",
+    "description":"Updated project description",
+    "labels":{"tenant":"team-a","env":"stage"},
+    "annotations":{"owner":"platform-team"}
+  }'
+```
