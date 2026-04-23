@@ -1,0 +1,141 @@
+openapi: 3.1.0
+info:
+  title: Kubesprouts API
+  version: 0.1.0
+  description: |
+    Namespace-backed cloud platform API.
+    This document is the API contract source for Web UI and server.
+servers:
+  - url: http://localhost:8080
+    description: local
+tags:
+  - name: projects
+    description: Namespace-backed project management
+paths:
+  /healthz:
+    get:
+      operationId: getHealthz
+      tags:
+        - projects
+      summary: Health check
+      description: Returns liveness status for API server.
+      responses:
+        "200":
+          description: API server is healthy.
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: ok
+  /api/v1/projects:
+    post:
+      operationId: createProject
+      tags:
+        - projects
+      summary: Create project
+      description: Creates a Kubernetes namespace as a project.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProjectRequest"
+            examples:
+              basic:
+                value:
+                  name: team-a
+                  displayName: Team A
+                  description: Development project
+                  labels:
+                    tenant: team-a
+                    env: dev
+                  annotations:
+                    owner: platform-team
+      responses:
+        "201":
+          description: Project created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateProjectResponse"
+        "400":
+          description: Invalid request body or invalid project name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                invalid_name:
+                  value:
+                    message: name must be a valid DNS-1123 label
+        "409":
+          description: Project(namespace) already exists.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                already_exists:
+                  value:
+                    message: project already exists
+        "500":
+          description: Unexpected server failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+components:
+  schemas:
+    StringMap:
+      type: object
+      additionalProperties:
+        type: string
+    CreateProjectRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          description: Kubernetes namespace name (DNS-1123 label).
+          examples:
+            - team-a
+        displayName:
+          type: string
+        description:
+          type: string
+        labels:
+          $ref: "#/components/schemas/StringMap"
+        annotations:
+          $ref: "#/components/schemas/StringMap"
+    CreateProjectResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - status
+      properties:
+        name:
+          type: string
+        displayName:
+          type: string
+        description:
+          type: string
+        labels:
+          $ref: "#/components/schemas/StringMap"
+        annotations:
+          $ref: "#/components/schemas/StringMap"
+        status:
+          type: string
+          description: Namespace phase
+          examples:
+            - Active
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+      properties:
+        message:
+          type: string
